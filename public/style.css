@@ -360,43 +360,40 @@ nav {
 }
 
 .categories {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   max-width: 880px;
   margin: 0 auto;
   position: relative;
+  justify-content: center;
 }
 
-.cat-card {
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: var(--space-5) var(--space-3);
-  text-align: center;
-  cursor: pointer;
-  transition: all .25s ease;
-}
-
-.cat-card:hover {
-  border-color: var(--pri-400);
-  background: oklch(52% 0.16 248 / 0.04);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-}
-
-.cat-card i {
-  font-size: 24px;
-  color: var(--pri-500);
-  margin-bottom: var(--space-2);
-  display: block;
-}
-
-.cat-card span {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 600;
+  border-radius: 20px;
+  font-size: 13px;
   color: var(--text);
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+
+.cat-chip:hover {
+  border-color: var(--pri-500);
+  color: var(--pri-500);
+  background: oklch(52% 0.16 248 / 0.05);
+  transform: translateY(-2px);
+}
+
+.cat-chip i {
+  font-size: 13px;
+  color: var(--pri-500);
 }
 
 /* ============================================================
@@ -1764,11 +1761,12 @@ tr:hover td { background: oklch(0% 0 0 / 0.015); }
     gap: var(--space-2);
   }
 
-  .cat-card {
-    padding: var(--space-4) var(--space-2);
+  .cat-chip {
+    font-size: 12px;
+    padding: 6px 12px;
   }
 
-  .cat-card i { font-size: 20px; }
+  .cat-chip i { font-size: 11px; }
 
   .nav-actions .btn .btn-label { display: none; }
   .nav-actions { gap: 4px; }

@@ -6,3 +6,5 @@ npm-debug.log*
 firebase-debug.log
 .vercel
 .firebase/
+
+.vercel

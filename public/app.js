@@ -465,10 +465,9 @@ function setupPhoneMasks() {
     function buildHomeCategories() {
       const el = document.getElementById('homeCategories');
       el.innerHTML = CATEGORIES.map(c => `
-    <div class="cat-card" onclick="searchByCategory('${c}')">
-      <i class="fas ${CAT_ICONS[c]}"></i>
-      <span>${c}</span>
-    </div>
+    <span class="cat-chip" onclick="searchByCategory('${c}')">
+      <i class="fas ${CAT_ICONS[c]}"></i> ${c}
+    </span>
   `).join('');
     }
 
@@ -1041,8 +1040,8 @@ function logout() {
       if (tab === 'search') {
         content.innerHTML = `
       <div class="page-header"><h2>Buscar Profissionais</h2><p>Encontre o profissional certo para seu serviço</p></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:24px">
-        ${CATEGORIES.map(c => `<div class="cat-card" onclick="searchFromClient('${c}')"><i class="fas ${CAT_ICONS[c]}"></i><span>${c}</span></div>`).join('')}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px">
+        ${CATEGORIES.map(c => `<span class="cat-chip" onclick="searchFromClient('${c}')"><i class="fas ${CAT_ICONS[c]}"></i> ${c}</span>`).join('')}
       </div>
       <div class="prof-grid" id="clientSearchResults"></div>
     `;
