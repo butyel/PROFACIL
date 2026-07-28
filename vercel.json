@@ -1,4 +1,5 @@
 {
+  "name": "profacil",
   "buildCommand": null,
   "outputDirectory": "public",
   "devCommand": null,
