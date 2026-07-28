@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProFácil - Encontre Profissionais</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A0%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+
+<body>
+
+  <!-- NAVIGATION -->
+  <nav role="navigation" aria-label="Navegação principal">
+    <div class="nav-logo" onclick="goHome()" role="button" tabindex="0" aria-label="Página inicial ProFácil"><i class="fas fa-tools" style="color:var(--pri-500)"></i>Pro<span>Fácil</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="hamburger" onclick="toggleSidebar()" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>
+      <div class="nav-actions" id="navActions">
+        <button class="btn btn-ghost btn-sm" onclick="showPage('search-page')"><i class="fas fa-search"></i> <span class="btn-label">Buscar</span></button>
+        <button class="btn btn-ghost btn-sm" id="navDashBtn" onclick="goToDashboard()" style="display:none"><i class="fas fa-tachometer-alt"></i> <span class="btn-label">Painel</span> <span id="navNotifBadge" style="background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;margin-left:4px"></span></button>
+        <button class="btn btn-ghost btn-sm" id="navLogout" onclick="logout()" style="display:none"><i class="fas fa-sign-out-alt"></i> <span class="btn-label">Sair</span></button>
+        <button class="btn btn-ghost btn-sm" id="navLoginBtn" onclick="showPage('login-page')"><i class="fas fa-user"></i> <span class="btn-label">Entrar</span></button>
+        <button class="btn btn-primary btn-sm" id="navRegisterBtn" onclick="showPage('register-page')"><i class="fas fa-user-plus"></i> <span class="btn-label">Cadastrar</span></button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- SIDEBAR BACKDROP (mobile) -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+  <!-- NOTIFICATION CONTAINER -->
+  <div class="notif" id="notifContainer" aria-live="polite" aria-relevant="additions"></div>
+
+  <!-- MODAL OVERLAY -->
+  <div class="modal-overlay hidden" id="modalOverlay" onclick="closeModal(event)" role="dialog" aria-modal="true">
+    <div class="modal" id="modalBox" onclick="event.stopPropagation()">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- ======= HOME PAGE ======= -->
+  <div class="page active" id="home-page">
+    <div class="hero">
+      <div class="hero-content">
+        <h1>Encontre o profissional<br>certo para o seu <em>serviço</em></h1>
+        <p>Pedreiros, pintores, eletricistas e muito mais. Rápido e confiável.</p>
+        <div class="search-wrapper">
+          <div class="search-bar" role="search">
+            <input type="text" id="homeSearch" placeholder="O que você precisa? Ex: eletricista, pintor..." aria-label="Buscar profissionais" oninput="debouncedHomeSearch()">
+            <select id="homeCity" aria-label="Filtrar por cidade">
+              <option value="">Todas as cidades</option>
+            </select>
+            <button onclick="doSearch()" aria-label="Buscar"><i class="fas fa-search" aria-hidden="true"></i><span class="btn-text-label"> Buscar</span></button>
+          </div>
+          <div class="search-suggestions">
+            <span>Mais buscados:</span>
+            <span class="suggestion-chip" onclick="searchByCategory('Eletricista')"><i class="fas fa-bolt"></i> Eletricista</span>
+            <span class="suggestion-chip" onclick="searchByCategory('Pintor')"><i class="fas fa-paint-roller"></i> Pintor</span>
+            <span class="suggestion-chip" onclick="searchByCategory('Pedreiro')"><i class="fas fa-bricks"></i> Pedreiro</span>
+            <span class="suggestion-chip" onclick="searchByCategory('Encanador')"><i class="fas fa-faucet"></i> Encanador</span>
+            <span class="suggestion-chip" onclick="searchByCategory('Diarista')"><i class="fas fa-broom"></i> Diarista</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="categories" id="homeCategories" role="list" aria-label="Categorias de serviço" style="max-width:1200px;margin:-40px auto 0;padding:0 24px 60px;position:relative;z-index:1"></div>
+
+    <div class="section">
+      <div class="section-title">Profissionais em destaque</div>
+      <div class="section-sub">Avaliados e aprovados pela nossa plataforma</div>
+      <div class="prof-grid" id="featuredProfs"></div>
+    </div>
+
+    <div class="section"
+      style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);max-width:100%;padding:60px 24px;">
+      <div style="max-width:900px;margin:0 auto">
+        <div class="section-title" style="text-align:center">Como funciona</div>
+        <div class="section-sub" style="text-align:center">Em 3 passos simples</div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <h3>Busque</h3>
+            <p>Filtre por tipo de serviço, cidade ou avaliação e encontre o profissional certo.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <h3>Escolha</h3>
+            <p>Veja o perfil completo, portfólio e avaliações de outros clientes antes de decidir.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <h3>Contrate</h3>
+            <p>Entre em contato direto pelo WhatsApp ou telefone e acerte os detalhes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="footer-logo">Pro<span style="color:var(--pri-500)">Fácil</span></div>
+      <p style="margin-bottom:8px">Conectando profissionais e clientes desde 2024.</p>
+      <p><a href="#" style="color:var(--pri-500)">Termos de uso</a> &nbsp;|&nbsp; <a href="#" style="color:var(--pri-500)">Privacidade</a></p>
+    </footer>
+  </div>
+
+  <!-- ======= SEARCH PAGE ======= -->
+  <div class="page" id="search-page">
+    <div class="search-layout">
+      <div class="filter-box" id="filterBox">
+        <div class="filter-header">
+          <h3><i class="fas fa-sliders-h" style="color:var(--pri-500);margin-right:8px" aria-hidden="true"></i>Filtros</h3>
+          <button class="filter-close" onclick="toggleFilters()" aria-label="Fechar filtros"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="filter-body">
+          <div class="filter-group">
+            <label>Categoria</label>
+            <select id="filterCat" onchange="debouncedApplyFilters()" aria-label="Filtrar por categoria">
+              <option value="">Todas</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Cidade</label>
+            <select id="filterCity" onchange="debouncedApplyFilters()" aria-label="Filtrar por cidade">
+              <option value="">Todas</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Avaliação mínima</label>
+            <div class="star-filter" id="starFilter" role="group" aria-label="Filtrar por avaliação mínima">
+              <button onclick="setStarFilter(1)" aria-label="1 estrela">1★</button>
+              <button onclick="setStarFilter(2)" aria-label="2 estrelas">2★</button>
+              <button onclick="setStarFilter(3)" aria-label="3 estrelas">3★</button>
+              <button onclick="setStarFilter(4)" aria-label="4 estrelas">4★</button>
+              <button onclick="setStarFilter(5)" aria-label="5 estrelas">5★</button>
+            </div>
+          </div>
+          <div class="filter-group">
+            <label>Tipo de perfil</label>
+            <select id="filterLevel" onchange="debouncedApplyFilters()" aria-label="Filtrar por tipo de perfil">
+              <option value="">Todos</option>
+              <option value="premium">Premium</option>
+              <option value="verified">Verificado</option>
+              <option value="basic">Básico</option>
+            </select>
+          </div>
+          <button class="btn btn-ghost" style="width:100%" onclick="clearFilters()">Limpar filtros</button>
+        </div>
+      </div>
+      <div>
+        <div class="sort-bar">
+          <span id="resultCount">0 profissionais encontrados</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost btn-sm filter-toggle-btn" onclick="toggleFilters()" aria-label="Abrir filtros"><i class="fas fa-sliders-h"></i> Filtros</button>
+            <select class="sort-select" id="sortSelect" onchange="debouncedApplyFilters()" aria-label="Ordenar resultados">
+              <option value="rating">Mais bem avaliados</option>
+              <option value="recent">Mais recentes</option>
+              <option value="destaque">Destaques primeiro</option>
+              <option value="price">Menor preço</option>
+            </select>
+          </div>
+        </div>
+        <div class="prof-grid" id="searchResults"></div>
+        <div id="paginationContainer" class="pagination-container hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= PROFILE PUBLIC PAGE ======= -->
+  <div class="page" id="profile-page">
+    <div class="profile-hero" style="margin-top:64px">
+      <div class="profile-hero-inner" id="profileHeroContent"></div>
+    </div>
+    <div class="profile-body" id="profileBodyContent"></div>
+  </div>
+
+  <!-- ======= SOLICITAR ORÇAMENTO ======= -->
+  <div class="page" id="budget-page">
+    <div class="auth-page" style="padding-top:80px;padding-bottom:60px">
+      <div class="auth-box" style="max-width:600px" id="budgetBox">
+        <button class="btn btn-ghost btn-sm" onclick="history.back()" style="margin-bottom:var(--space-4)"><i class="fas fa-arrow-left"></i> Voltar</button>
+        <h2>Solicitar Orçamento</h2>
+        <p id="budgetProInfo"></p>
+        <div id="budgetForm"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= LOGIN PAGE ======= -->
+  <div class="page" id="login-page">
+    <div class="auth-page">
+      <div class="auth-box">
+        <h2>Bem-vindo de volta</h2>
+        <p>Entre na sua conta para continuar</p>
+        <div class="form-group">
+          <label for="loginEmail">E-mail</label>
+          <input type="email" id="loginEmail" placeholder="seu@email.com" required aria-required="true">
+          <span class="form-error hidden" id="loginEmailError"></span>
+        </div>
+        <div class="form-group">
+          <label for="loginPass">Senha</label>
+          <input type="password" id="loginPass" placeholder="••••••••" required aria-required="true" minlength="6">
+          <span class="form-error hidden" id="loginPassError"></span>
+        </div>
+        <div class="form-link" style="text-align:right;margin-top:-8px;margin-bottom:var(--space-4)"><a onclick="openRecoverPass()" role="button" tabindex="0" style="font-size:13px">Esqueci minha senha</a></div>
+        <button class="btn btn-primary" id="loginBtn" style="width:100%;padding:14px;font-size:15px;justify-content:center" onclick="doLogin()">
+          <span class="btn-text">Entrar <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+          <span class="btn-loader hidden"><i class="fas fa-spinner fa-spin"></i> Entrando...</span>
+        </button>
+        <div class="form-link" style="margin-top:20px">Não tem conta? <a onclick="showPage('register-page')" role="button" tabindex="0">Criar conta grátis</a></div>
+        <div class="form-link" style="margin-top:8px"><a onclick="showAdminLogin()" role="button" tabindex="0">Acessar como administrador</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= REGISTER PAGE ======= -->
+  <div class="page" id="register-page">
+    <div class="auth-page" style="padding-top:80px;padding-bottom:40px;align-items:flex-start">
+      <div class="auth-box" style="max-width:560px">
+        <h2>Criar conta</h2>
+        <p>Escolha o tipo de conta</p>
+        <div class="type-selector" role="radiogroup" aria-label="Tipo de conta">
+          <div class="type-btn active" id="typeClient" onclick="selectType('client')" role="radio" aria-checked="true" tabindex="0">
+            <i class="fas fa-user" aria-hidden="true"></i><span>Cliente</span>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">Quero contratar</div>
+          </div>
+          <div class="type-btn" id="typePro" onclick="selectType('pro')" role="radio" aria-checked="false" tabindex="0">
+            <i class="fas fa-hard-hat" aria-hidden="true"></i><span>Profissional</span>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">Quero oferecer serviços</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="regName">Nome completo</label><input type="text" id="regName" placeholder="João Silva" required aria-required="true"></div>
+          <div class="form-group"><label for="regEmail">E-mail</label><input type="email" id="regEmail" placeholder="seu@email.com" required aria-required="true"><span class="form-error hidden" id="regEmailError"></span></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="regPass">Senha</label><input type="password" id="regPass" placeholder="Mínimo 6 caracteres" required aria-required="true" minlength="6"><span class="form-error hidden" id="regPassError"></span></div>
+          <div class="form-group"><label for="regCity">Cidade</label>
+            <select id="regCity" required aria-required="true">
+              <option value="">Selecione</option>
+            </select>
+          </div>
+        </div>
+        <div id="proFields" class="hidden">
+          <div class="form-row">
+            <div class="form-group"><label for="regPhone">WhatsApp</label><input type="tel" id="regPhone" placeholder="(18) 99999-9999" aria-label="Número de WhatsApp com DDD"><span class="form-error hidden" id="regPhoneError"></span></div>
+            <div class="form-group"><label for="regCep">CEP de atuação</label><input type="text" id="regCep" placeholder="00000-000" aria-label="CEP de atuação"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="regExperience">Tempo de experiência</label>
+              <select id="regExperience">
+                <option value="">Selecione</option>
+                <option value="Menos de 1 ano">Menos de 1 ano</option>
+                <option value="1 ano">1 ano</option>
+                <option value="2 anos">2 anos</option>
+                <option value="3 anos">3 anos</option>
+                <option value="4 anos">4 anos</option>
+                <option value="5 anos">5 anos</option>
+                <option value="6 anos">6 anos</option>
+                <option value="7 anos">7 anos</option>
+                <option value="8 anos">8 anos</option>
+                <option value="9 anos">9 anos</option>
+                <option value="10 anos">10 anos</option>
+                <option value="11 anos">11 anos</option>
+                <option value="12 anos">12 anos</option>
+                <option value="13 anos">13 anos</option>
+                <option value="14 anos">14 anos</option>
+                <option value="15 anos">15 anos</option>
+                <option value="16 anos">16 anos</option>
+                <option value="17 anos">17 anos</option>
+                <option value="18 anos">18 anos</option>
+                <option value="19 anos">19 anos</option>
+                <option value="20+ anos">20+ anos</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="regPriceMin">Preço mínimo (R$)</label>
+              <input type="number" id="regPriceMin" placeholder="80" min="0" step="1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="regPriceMax">Preço máximo (R$)</label>
+              <input type="number" id="regPriceMax" placeholder="200" min="0" step="1">
+            </div>
+            <div class="form-group"><label>Raio de atendimento</label>
+              <select id="regRadius">
+                <option value="">Selecione</option>
+                <option value="10 km">10 km</option>
+                <option value="20 km">20 km</option>
+                <option value="30 km">30 km</option>
+                <option value="50 km">50 km</option>
+                <option value="100 km">100 km</option>
+                <option value="Região toda">Região toda</option>
+                <option value="Remoto">Remoto</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Categorias de serviço (selecione todas que se aplicam)</label>
+            <div class="checkbox-grid" id="regCats" role="group" aria-label="Categorias de serviço"></div>
+          </div>
+          <div class="form-group">
+            <label for="regPhoto">Foto de perfil</label>
+            <input type="file" id="regPhoto" accept="image/*" style="font-size:14px" onchange="previewRegPhoto(event)">
+            <div id="regPhotoPreview" style="margin-top:8px"></div>
+            <span style="font-size:12px;color:var(--muted)">Adicione uma foto profissional. Seu rosto transmite confiança!</span>
+          </div>
+          <div class="form-group">
+            <label for="regDesc">Sobre você</label>
+            <textarea id="regDesc" placeholder="Conte um pouco sobre você, sua trajetória, os serviços que oferece e o que te diferencia. Ex: "Sou eletricista há 8 anos, especializado em instalações residenciais e prediais. Prezo pela segurança e qualidade em cada serviço."" rows="4"></textarea>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="registerBtn" style="width:100%;padding:14px;font-size:15px;justify-content:center;margin-top:8px" onclick="doRegister()">
+          <span class="btn-text">Criar conta <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+          <span class="btn-loader hidden"><i class="fas fa-spinner fa-spin"></i> Criando...</span>
+        </button>
+        <div class="form-link" style="margin-top:16px">Já tem conta? <a onclick="showPage('login-page')" role="button" tabindex="0">Entrar</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= CLIENT DASHBOARD ======= -->
+  <div class="page" id="client-dashboard">
+    <div class="dashboard">
+      <div class="sidebar" id="clientSidebar" role="navigation" aria-label="Menu do cliente">
+        <div class="sidebar-user">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Cliente</div>
+          <div class="user-name" id="clientName">-</div>
+          <div class="user-role" id="clientCity">-</div>
+        </div>
+        <ul class="sidebar-menu">
+          <li><a class="active" onclick="clientTab('search')" role="button" tabindex="0"><i class="fas fa-search" aria-hidden="true"></i> Buscar Profissionais</a></li>
+          <li><a onclick="clientTab('demands')" role="button" tabindex="0"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Minhas Demandas</a></li>
+          <li><a onclick="clientTab('budgets')" role="button" tabindex="0"><i class="fas fa-file-invoice" aria-hidden="true"></i> Meus Orçamentos</a></li>
+          <li><a onclick="clientTab('reviews')" role="button" tabindex="0"><i class="fas fa-star" aria-hidden="true"></i> Minhas Avaliações</a></li>
+          <li><a onclick="clientTab('notifications')" role="button" tabindex="0"><i class="fas fa-bell" aria-hidden="true"></i> Notificações <span id="clientNotifBadge" style="background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px"></span></a></li>
+          <div class="sidebar-divider"></div>
+          <li><a onclick="clientTab('settings')" role="button" tabindex="0"><i class="fas fa-cog" aria-hidden="true"></i> Configurações</a></li>
+          <li><a onclick="logout()" style="color:var(--red)" role="button" tabindex="0"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</a></li>
+        </ul>
+      </div>
+      <div class="main-content" id="clientContent"></div>
+    </div>
+  </div>
+
+  <!-- ======= PRO DASHBOARD ======= -->
+  <div class="page" id="pro-dashboard">
+    <div class="dashboard">
+      <div class="sidebar" id="proSidebar" role="navigation" aria-label="Menu do profissional">
+        <div class="sidebar-user">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Profissional</div>
+          <div class="user-name" id="proName">-</div>
+          <div class="user-role" id="proStatus">-</div>
+        </div>
+      <ul class="sidebar-menu">
+<li><a class="active" onclick="proTab('profile')" role="button" tabindex="0"><i class="fas fa-user" aria-hidden="true"></i> Meu Perfil</a></li>
+<li><a onclick="proTab('portfolio')" role="button" tabindex="0"><i class="fas fa-images" aria-hidden="true"></i> Meu Portfólio</a></li>
+<li><a onclick="proTab('reviews')" role="button" tabindex="0"><i class="fas fa-star" aria-hidden="true"></i> Avaliações</a></li>
+<li><a onclick="proTab('demands')" role="button" tabindex="0"><i class="fas fa-bullhorn" aria-hidden="true"></i> Demandas</a></li>
+<li><a onclick="proTab('budgets')" role="button" tabindex="0"><i class="fas fa-file-invoice" aria-hidden="true"></i> Orçamentos <span id="proBudgetBadge" style="background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px"></span></a></li>
+<li><a onclick="proTab('notifications')" role="button" tabindex="0"><i class="fas fa-bell" aria-hidden="true"></i> Notificações <span id="proNotifBadge" style="background:var(--red);color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px"></span></a></li>
+<div class="sidebar-divider"></div>
+<li><a onclick="proTab('settings')" role="button" tabindex="0"><i class="fas fa-cog" aria-hidden="true"></i> Configurações</a></li>
+          <li><a onclick="logout()" style="color:var(--red)" role="button" tabindex="0"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</a></li>
+        </ul>
+      </div>
+      <div class="main-content" id="proContent"></div>
+    </div>
+  </div>
+
+  <!-- ======= ADMIN DASHBOARD ======= -->
+  <div class="page" id="admin-dashboard">
+    <div class="dashboard">
+      <div class="sidebar" id="adminSidebar" role="navigation" aria-label="Menu do administrador">
+        <div class="sidebar-user">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;color:var(--gold)">Administrador</div>
+          <div class="user-name">ProFácil Admin</div>
+        </div>
+        <ul class="sidebar-menu">
+          <li><a class="active" onclick="adminTab('dashboard')" role="button" tabindex="0"><i class="fas fa-chart-bar" aria-hidden="true"></i> Dashboard</a></li>
+          <li><a onclick="adminTab('pending')" role="button" tabindex="0"><i class="fas fa-clock" aria-hidden="true"></i> Pendentes <span id="pendingBadge" style="background:var(--gold);color:#000;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:700;margin-left:4px"></span></a></li>
+          <li><a onclick="adminTab('professionals')" role="button" tabindex="0"><i class="fas fa-hard-hat" aria-hidden="true"></i> Profissionais</a></li>
+          <li><a onclick="adminTab('clients')" role="button" tabindex="0"><i class="fas fa-users" aria-hidden="true"></i> Clientes</a></li>
+          <li><a onclick="adminTab('demands')" role="button" tabindex="0"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Demandas</a></li>
+          <li><a onclick="adminTab('budgets')" role="button" tabindex="0"><i class="fas fa-envelope" aria-hidden="true"></i> Orçamentos</a></li>
+          <li><a onclick="adminTab('reports')" role="button" tabindex="0"><i class="fas fa-flag" aria-hidden="true"></i> Denúncias</a></li>
+          <div class="sidebar-divider"></div>
+          <li><a onclick="adminTab('settings')" role="button" tabindex="0"><i class="fas fa-cog" aria-hidden="true"></i> Configurações</a></li>
+          <li><a onclick="logout()" style="color:var(--red)" role="button" tabindex="0"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</a></li>
+        </ul>
+      </div>
+      <div class="main-content" id="adminContent"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
